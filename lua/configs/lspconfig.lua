@@ -1,3 +1,20 @@
+-- Function to read and parse local '.nvim/settings.json' file
+local function load_project_rust_analyzer_settings()
+    local project_settings_path = vim.fn.getcwd() .. "/.nvim/settings.json"
+    local f = io.open(project_settings_path, "r")
+    if not f then
+        return {}
+    end
+
+    local ok, decoded = pcall(vim.json.decode, f:read("*a"))
+    f:close()
+
+    if ok and decoded and decoded["rust-analyzer"] then
+        return decoded["rust-analyzer"]
+    else
+        return {}
+    end
+end
 -- load defaults from NvChad
 require("nvchad.configs.lspconfig").defaults()
 
@@ -31,18 +48,22 @@ for _, lsp in ipairs(default_servers) do
     })
 end
 
--- rust lsp config
+-- rust lsp config with project-specific override
 lspconfig.rust_analyzer.setup({
     on_attach = on_attach,
     capabilities = capabilities,
     filetypes = { "rust" },
     root_dir = lspconfig.util.root_pattern("Cargo.toml"),
     settings = {
-        ["rust-analyzer"] = {
+        ["rust-analyzer"] = vim.tbl_deep_extend("force", {
             cargo = {
                 allFeatures = true,
+                -- target = "thumbv7em-none-eabihf",
             },
-        },
+            check = {
+                -- allTargets = false,
+            },
+        }, load_project_rust_analyzer_settings()),
     },
 })
 
